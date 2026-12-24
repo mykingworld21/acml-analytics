@@ -68,6 +68,12 @@ const newer = async change => { const d = JSON.parse(JSON.stringify(plain)); d.u
     await t.f.locator('h1', { hasText: 'New look' }).waitFor(); await t.f.locator('#view').getByText('Changed title').first().waitFor();
     assert.strictEqual(await t.page.locator('iframe').count(), 1);
   });
+  await test('opens offline after one visit with nothing new to download', async t => {
+    await t.ready(); await t.page.evaluate(() => navigator.serviceWorker.ready);
+    await t.page.waitForFunction(async () => (await (await caches.open('acml-shell-1')).keys()).length >= 4);
+    siteUp = false; t.live.down = true;
+    await t.page.reload(); await t.status('Offline'); assert(await t.f.locator('.riskrow').count() >= 5);
+  });
   await test('opens offline with the last good copy', async t => {
     t.live.data = await newer(d => { d.risks[0].title = 'Kept title'; });
     await t.ready(); await t.f.locator('#view').getByText('Kept title').first().waitFor();

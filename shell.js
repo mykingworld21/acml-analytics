@@ -183,7 +183,9 @@
       try {
         const [layout, data] = await Promise.all(['layout.html', 'data.json'].map(n => download(n, n)));
         checkLayout(layout); checkData(data);
-        await tryPair({ layout, data });
+        // Saved too: when the live files are the same as these, nothing newer would ever be saved.
+        const pair = { layout, data };
+        if (await tryPair(pair)) write('localStorage', SAVED, JSON.stringify(pair));
       } catch (e) { console.warn('no packaged copy', e); }
     }
     await refresh();
