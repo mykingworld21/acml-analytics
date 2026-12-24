@@ -127,6 +127,26 @@ summary { color: var(--accent); font-size: 14px; min-height: 36px; padding-top: 
 body.locked nav { display: none; }
 #fatal { padding: 32px 20px; }
 @media (max-width: 340px) { .facts { grid-template-columns: 1fr; } }
+/* Laptop and desktop windows: tabs down the side, risk details beside the list. Phones never match. */
+@media (min-width: 900px) and (min-height: 600px) {
+  body { display: grid; grid-template: auto minmax(0, 1fr) / 212px minmax(0, 1fr); }
+  header { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; padding: 10px 24px; }
+  header h1 { order: 1; } #updated { order: 2; grid-column: auto; grid-template-columns: auto auto; justify-content: end; } #refresh { order: 3; }
+  nav { grid-area: 2 / 1; flex-direction: column; overflow: hidden auto; border-top: 0; border-right: 1px solid var(--line); padding: 12px 0; }
+  nav button { flex: none; display: grid; grid-template-columns: 22px 1fr; grid-gap: 12px; align-items: center; min-height: 46px; padding: 0 20px 0 17px; text-align: left; font-size: 15px; border-top: 0; border-left: 3px solid transparent; }
+  nav button svg { margin: 0; }
+  nav button[aria-current=page] { border-left-color: var(--accent); background: var(--accent-soft); }
+  nav button:hover, .riskrow:hover:not(.older) { background: var(--accent-soft); }
+  nav button:focus, .riskrow:focus { outline-offset: -2px; }
+  main { grid-area: 2 / 2; }
+  body.locked main { grid-column: 1 / -1; }
+  .wrap { max-width: 920px; padding: 24px 28px 40px; }
+  #sheet { left: auto; width: 560px; border-left: 1px solid var(--line); box-shadow: 0 0 24px rgba(0, 0, 0, .25); }
+}
+@media (min-width: 1240px) and (min-height: 600px) {
+  #sheet { top: 64px; box-shadow: none; }
+  body:has(#sheet:not([hidden])) main { margin-right: 560px; }
+}
 </style>
 </head>
 <body>

@@ -14,3 +14,10 @@ Before every push, run `node tools/check.js <private folder>`. It checks the rea
 The app tests each download before showing it and keeps the last good copy, so a bad push cannot blank a phone.
 
 Risk scores are judgements drawn from the public sources listed in the data. They are not audited ratings. This repository must never hold signing keys, the passphrase, or a readable copy of the data.
+
+## Web and Mac versions
+
+- `index.html`, `shell.js`, `sw.js`, `manifest.webmanifest`, `icons/`: the web app, served by GitHub Pages from `main`. It downloads and checks the same two files, and keeps the last good copy, still locked, in the browser.
+- `mac/`: the Mac app, a small window around the same web files. `mac/build.sh <output folder>` builds it on a Mac; the "Mac app" workflow builds and tests it, along with Safari.
+
+`node tools/test-web.js` tests the web app live, offline, locked and with bad downloads, using invented data. Data and layout changes reach both versions without a reinstall. Only a change to `mac/` or `shell.js` needs a new Mac app.

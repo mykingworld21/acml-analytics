@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#10232b">
+<title>ACML-Analytics</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+html, body { margin: 0; height: 100%; background: #10232b; overflow: hidden; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+#pages { position: relative; width: 100%; height: 100%; }
+iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
+iframe.shown { visibility: visible; }
+#message { position: absolute; top: 40%; width: 100%; text-align: center; color: #fff; font: 16px/1.5 system-ui, sans-serif; }
+#message button { font: inherit; margin-top: 12px; padding: 10px 20px; border: 0; border-radius: 8px; background: #24414c; color: #fff; }
+</style>
+</head>
+<body>
+<div id="pages"><div id="message" role="status">Loading…</div></div>
+<noscript><p style="color:#fff;padding:24px">ACML-Analytics needs JavaScript turned on.</p></noscript>
+<script src="shell.js"></script>
+</body>
+</html>
