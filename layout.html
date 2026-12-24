@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="acml-min-shell" content="1">
+<title>ACML-Analytics</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f5f5; --card: #ffffff; --ink: #17242a; --muted: #56666d; --line: #dbe1e3;
+  --accent: #1d6a72; --accent-soft: #e0eef0;
+  --critical: #dc3c3d; --high: #f18a59; --medium: #fbb315; --low: #0aac23;
+  --critical-bg: #f9d9d9; --high-bg: #fce3d8; --medium-bg: #fef0cc; --low-bg: #d6f1da;
+  --bar: #257de0; --bar-neg: #dc3c3d;
+  --older: #5b3fd0; --older-bg: #ece8fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #11181b; --card: #1a2327; --ink: #eaf0f1; --muted: #9db0b6; --line: #2e3b40;
+    --accent: #6cc4cc; --accent-soft: #20393d;
+    --critical-bg: #57262a; --high-bg: #573628; --medium-bg: #50421a; --low-bg: #1b4526;
+    --bar: #338ced; --bar-neg: #eb6263;
+    --older: #b3a5f7; --older-bg: #2c2650;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 Roboto, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; overflow-wrap: anywhere; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+button:focus, a:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus:not(:focus-visible) { outline: none; }
+a { color: var(--accent); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+header { background: #10232b; color: #fff; padding: 12px 16px; flex: none; display: grid; grid-template-columns: 1fr auto; grid-gap: 6px 12px; align-items: center; }
+header h1 { font-size: 20px; line-height: 1.25; }
+#updated { font-size: 14px; color: #bfd0d6; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; grid-gap: 12px; align-items: center; }
+#refresh { background: #24414c; color: #fff; border-radius: 8px; min-height: 44px; padding: 0 16px; font-weight: 500; }
+#refresh[disabled] { opacity: .6; }
+#status { font-weight: 500; color: #fff; white-space: nowrap; }
+#status::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #9db0b6; }
+#status.live::before { background: #2fd04a; }
+#status.offline::before { background: none; border: 2px solid #fbb315; }
+#status.problem::before { background: #f18a59; border-radius: 0; }
+main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 32px; }
+nav { flex: none; background: var(--card); border-top: 1px solid var(--line); display: flex; overflow-x: auto; }
+nav::-webkit-scrollbar { display: none; }
+nav button { flex: 1 0 70px; text-align: center; min-height: 58px; font-size: 13px; white-space: nowrap; color: var(--muted); padding: 7px 2px 6px; border-top: 3px solid transparent; }
+nav button svg { display: block; margin: 0 auto 2px; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav button[aria-current=page] { color: var(--accent); border-top-color: var(--accent); font-weight: 500; }
+h2 { font-size: 19px; line-height: 1.3; margin: 28px 0 10px; }
+.wrap > h2:first-child { margin-top: 0; }
+h3 { font-size: 16px; line-height: 1.4; font-weight: 500; }
+.muted { color: var(--muted); font-size: 14px; }
+.notice { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 15px; }
+.list { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.list > * { border-top: 1px solid var(--line); padding: 12px 14px; }
+.list > *:first-child { border-top: 0; }
+/* Older data: violet is used for nothing else */
+.list > .older, .notice.older { background: var(--older-bg); box-shadow: inset 5px 0 0 var(--older); }
+.oldtag { color: var(--older); font-size: 14px; font-weight: 700; }
+.oldtag + span { font-size: 14px; }
+.notice .linkbtn { display: block; }
+.riskrow { display: grid; grid-template-columns: 44px 1fr; grid-gap: 12px; width: 100%; align-items: start; }
+.score { width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; font-size: 18px; font-weight: 700; color: #17242a; }
+.critical { background: var(--critical); color: #fff; } .high { background: var(--high); } .medium { background: var(--medium); } .low { background: var(--low); }
+.bands { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 8px; }
+.band { border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 14px; }
+.band b { display: block; font-size: 26px; line-height: 1.2; }
+.t-critical { background: var(--critical-bg); } .t-high { background: var(--high-bg); } .t-medium { background: var(--medium-bg); } .t-low { background: var(--low-bg); }
+input[type=search], input[type=password], input[type=text], select { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 0 12px; -webkit-appearance: none; }
+select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 19px center, right 13px center; background-size: 6px 6px; background-repeat: no-repeat; }
+.filters { display: grid; grid-gap: 10px; margin-bottom: 14px; }
+.chips { display: flex; flex-wrap: wrap; margin: -4px; }
+.chip { margin: 4px; min-height: 40px; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); font-size: 14px; }
+.chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 500; }
+.heat { display: grid; grid-template-columns: 26px repeat(5, 1fr); grid-gap: 3px; }
+.cell { min-height: 58px; border-radius: 6px; text-align: center; font-size: 13px; line-height: 1.3; display: grid; place-items: center; padding: 2px; }
+.cell[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
+.axis { display: grid; place-items: center; font-size: 14px; color: var(--muted); }
+.fin { display: block; }
+.finhead { display: grid; grid-template-columns: 1fr auto; grid-gap: 12px; align-items: baseline; }
+.finhead b { font-size: 18px; white-space: nowrap; }
+.bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-gap: 6px; margin: 10px 0 6px; }
+.bars > div { text-align: center; font-size: 13px; line-height: 1.3; }
+.plot { height: 56px; position: relative; }
+.plot i { position: absolute; left: 50%; margin-left: -12px; width: 24px; background: var(--bar); min-height: 1px; }
+.plot i.pos { border-radius: 4px 4px 0 0; } .plot i.neg { background: var(--bar-neg); border-radius: 0 0 4px 4px; }
+.plot u { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+#sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: var(--bg); display: flex; flex-direction: column; z-index: 5; }
+#sheet[hidden] { display: none; }
+#sheetbar { background: #10232b; color: #fff; flex: none; }
+#sheetbar button { min-height: 54px; padding: 0 18px; font-weight: 500; }
+#sheetbody { flex: 1; overflow-y: auto; }
+.detailhead { display: grid; grid-template-columns: 1fr auto; grid-gap: 14px; align-items: start; }
+.detailhead h2 { margin: 0; font-size: 22px; }
+.detailhead .score { width: 60px; height: 60px; font-size: 26px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 8px; margin: 16px 0; }
+.facts div { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--muted); }
+.facts b { display: block; color: var(--ink); font-size: 16px; }
+ul.plain { padding-left: 20px; } ul.plain li { margin: 6px 0; }
+.links a, .linkbtn { display: inline-block; padding: 6px 14px 6px 0; min-height: 36px; color: var(--accent); text-decoration: underline; font-size: 14px; }
+.empty { padding: 28px 14px; text-align: center; color: var(--muted); }
+progress { width: 100%; height: 10px; margin: 8px 0 16px; -webkit-appearance: none; }
+progress::-webkit-progress-bar { background: var(--line); border-radius: 5px; }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
+.task { display: grid; grid-template-columns: 26px 1fr; grid-gap: 12px; }
+.task p { margin-top: 6px; }
+.tick { width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 6px; display: grid; place-items: center; font-weight: 700; line-height: 1; }
+.tick.done { background: var(--accent); border-color: var(--accent); color: var(--card); }
+details { margin-top: 6px; }
+summary { color: var(--accent); font-size: 14px; min-height: 36px; padding-top: 6px; cursor: pointer; }
+.jump { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 12px; }
+.jump button { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.jump b { display: block; font-size: 16px; }
+.decision p { margin-top: 6px; }
+.primary { background: var(--accent); color: var(--card); border-radius: 8px; min-height: 48px; padding: 0 20px; font-weight: 500; text-align: center; width: 100%; }
+.primary[disabled] { opacity: .6; }
+#lock { max-width: 420px; margin: 0 auto; display: grid; grid-gap: 14px; padding-top: 24px; }
+#lock label { font-weight: 500; }
+#lock .check { display: grid; grid-template-columns: 22px 1fr; grid-gap: 10px; align-items: center; font-weight: 400; min-height: 44px; }
+#lock .check input { width: 20px; height: 20px; margin: 0; }
+#lockmsg { color: var(--critical); min-height: 24px; }
+body.locked nav { display: none; }
+#fatal { padding: 32px 20px; }
+@media (max-width: 340px) { .facts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>ACML-Analytics</h1>
+  <button id="refresh">Refresh</button>
+  <div id="updated"><span id="updatedOn"></span><span id="status" role="status"></span></div>
+</header>
+<main id="main"><div class="wrap" id="view"></div></main>
+<nav id="nav" aria-label="Sections"></nav>
+<section id="sheet" role="dialog" aria-modal="true" aria-label="Risk details" hidden>
+  <div id="sheetbar"><button id="close">‹ Back</button></div>
+  <div id="sheetbody"><div class="wrap" id="detail"></div></div>
+</section>
+<script>
+'use strict';
+(function () {
+  var shell = window.Shell || null;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+  };
+  var IST = 'Asia/Kolkata';
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var SCOPES = { Company: 'Company', THDC: 'THDC', Local: 'Local', India: 'India', World: 'World' };
+  var BANDS = [
+    { id: 'critical', name: 'Critical', min: 20, range: '20–25' },
+    { id: 'high', name: 'High', min: 12, range: '12–19' },
+    { id: 'medium', name: 'Medium', min: 6, range: '6–11' },
+    { id: 'low', name: 'Low', min: 1, range: '1–5' }
+  ];
+  var band = function (score) { return BANDS.filter(function (b) { return score >= b.min; })[0]; };
+  var TREND = { up: '▲\u00a0Rising', down: '▼\u00a0Easing', flat: '●\u00a0Steady' };
+  var TABS = [
+    ['dashboard', 'Dashboard', 'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z'],
+    ['risks', 'Risks', 'M12 4l9 16H3zM12 10v4M12 17v.1'],
+    ['heat', 'Heat map', 'M4 4h16v16H4zM4 12h16M12 4v16'],
+    ['news', 'News', 'M4 5h13v14H5a1 1 0 0 1-1-1zM17 9h3v9a1 1 0 0 1-3 0M7 9h7M7 13h7'],
+    ['pending', 'Pending', 'M4 6l2 2 3-3M4 16l2 2 3-3M13 7h7M13 17h7'],
+    ['decisions', 'Decisions', 'M12 20V10M12 10L5 4M12 10l7-6M5 8V4h4M19 8V4h-4'],
+    ['sources', 'Sources', 'M5 4h11l3 3v13H5zM9 11h7M9 15h7']
+  ];
+  var S = { tab: 'dashboard', risk: null, older: '', task: '', topic: '', q: '', band: '', cat: '', cell: '', scope: '', sq: '', scroll: 0 };
+  var lockedFile = null;
+  var D, riskById = {}, sourceById = {};
+
+  // ---- checks: throw on anything that would show wrong or broken information ----
+  function validate(d) {
+    var need = function (ok, what) { if (!ok) throw new Error('data check: ' + what); };
+    var int5 = function (n) { return Number.isInteger(n) && n >= 1 && n <= 5; };
+    var isUrl = function (u) { return /^https?:\/\/[^\s]+$/.test(u); };
+    var isDay = function (s) { return /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(s); };
+    need(d.schemaVersion === 1, 'schemaVersion');
+    need(typeof d.company === 'string' && d.company, 'company');
+    need(!isNaN(Date.parse(d.updatedOn)), 'updatedOn');
+    ['risks', 'news', 'financials', 'whatsNew', 'sources'].forEach(function (k) { need(Array.isArray(d[k]), k); });
+    var sources = {}, risks = {};
+    d.sources.forEach(function (s) {
+      need(s.id && !sources[s.id], 'source id ' + s.id); need(s.title && isUrl(s.url), 'source ' + s.id); sources[s.id] = s;
+    });
+    var old = function (x, at) { need(x.outdated === undefined || (x.outdated && typeof x.outdated.reason === 'string' && x.outdated.reason), at + ' outdated'); };
+    var srcs = function (ids, at) { need(Array.isArray(ids), at + ' sourceIds'); ids.forEach(function (i) { need(sources[i], at + ' source ' + i); }); };
+    d.risks.forEach(function (r) {
+      need(r.id && !risks[r.id], 'risk id ' + r.id); risks[r.id] = r;
+      need(r.title && r.category && r.summary, r.id + ' text');
+      need(int5(r.impact) && int5(r.likelihood) && r.score === r.impact * r.likelihood, r.id + ' score');
+      need(TREND[r.trend], r.id + ' trend'); old(r, r.id);
+      ['evidence', 'actions', 'indicators'].forEach(function (k) { need(Array.isArray(r[k]) && r[k].length, r.id + ' ' + k); });
+      r.evidence.forEach(function (e) { need(e.text && isDay(e.asOf), r.id + ' evidence'); srcs(e.sourceIds, r.id); old(e, r.id); });
+    });
+    var rids = function (ids, at) { need(Array.isArray(ids), at + ' riskIds'); ids.forEach(function (i) { need(risks[i], at + ' risk ' + i); }); };
+    d.news.forEach(function (n) {
+      need(n.id && n.title && isDay(n.date) && SCOPES[n.scope] && isUrl(n.url), 'news ' + n.id);
+      rids(n.riskIds, n.id); need(n.riskIds.length, n.id + ' has no risk');
+      if (n.sourceId) srcs([n.sourceId], n.id);
+    });
+    d.financials.forEach(function (f) {
+      need(f.metric && Array.isArray(f.values) && f.values.length, 'financial ' + f.metric); srcs(f.sourceIds, f.metric); old(f, f.metric);
+      f.values.forEach(function (v) { need(v.period && (v.value === null || typeof v.value === 'number'), f.metric + ' value'); });
+    });
+    d.whatsNew.forEach(function (w) { need(isDay(w.date) && w.text, 'whatsNew'); rids(w.riskIds || [], 'whatsNew'); });
+    var tasks = {};
+    need(d.pendingActivities === undefined || Array.isArray(d.pendingActivities), 'pendingActivities');
+    (d.pendingActivities || []).forEach(function (p) {
+      need(p.id && !tasks[p.id] && p.title && p.rationale, 'activity ' + p.id); tasks[p.id] = p;
+      need(p.status === 'pending' || (p.status === 'done' && isDay(p.doneOn)), p.id + ' status'); need(isDay(p.addedOn), p.id + ' addedOn');
+      rids(p.riskIds || [], p.id);
+      (p.links || []).forEach(function (l) { need(l.label && isUrl(l.url), p.id + ' link'); });
+    });
+    var made = {};
+    need(d.decisions === undefined || Array.isArray(d.decisions), 'decisions');
+    (d.decisions || []).forEach(function (x) {
+      need(x.id && !made[x.id] && x.title && x.category && x.decision && x.rationale && isDay(x.decidedOn), 'decision ' + x.id); made[x.id] = x;
+      rids(x.riskIds || [], x.id);
+    });
+    sourceById = sources; riskById = risks;
+    return d;
+  }
+
+  // ---- formatting ----
+  function day(s) {
+    var p = s.split('-');
+    return (p[2] ? Number(p[2]) + ' ' : '') + (p[1] ? MONTHS[p[1] - 1] + ' ' : '') + p[0];
+  }
+  function stamp(ms) {
+    return new Intl.DateTimeFormat('en-IN', { timeZone: IST, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+      .format(new Date(ms)).replace(/\b[ap]m\b/, function (m) { return m.toUpperCase(); }) + ' IST';
+  }
+  function num(v) {
+    if (v === null) return 'Not disclosed';
+    return (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+  // Marks anything resting on public information that is no longer up to date.
+  function older(x) { return x.outdated ? '<p><span class="oldtag">◷ Older data.</span> <span>' + esc(x.outdated.reason) + '</span></p>' : ''; }
+  var oldClass = function (x) { return x.outdated ? ' older' : ''; };
+  var hasOlder = function (r) { return !!r.outdated || r.evidence.some(function (e) { return e.outdated; }); };
+  var newest = function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; };
+
+  // ---- pieces ----
+  function riskRow(r) {
+    var b = band(r.score);
+    var n = r.evidence.filter(function (e) { return e.outdated; }).length;
+    var tag = r.outdated ? '◷ Rests mainly on older data' : n ? '◷ ' + n + ' older fact' + (n > 1 ? 's' : '') : '';
+    return '<button class="riskrow' + oldClass(r) + '" data-risk="' + esc(r.id) + '"><span class="score ' + b.id + '">' + r.score + '</span>' +
+      '<span><h3>' + esc(r.title) + '</h3><span class="muted">' + b.name + ' · ' + esc(r.category) + ' · ' + TREND[r.trend] + '</span>' + (tag ? '<br><span class="oldtag">' + tag + '</span>' : '') + '</span></button>';
+  }
+  function riskLinks(ids) {
+    ids = ids || [];
+    if (ids.length > 4) return '<button class="linkbtn" data-band="">Affects ' + ids.length + ' risks. See the list</button>';
+    return ids.map(function (i) {
+      return '<button class="linkbtn" data-risk="' + esc(i) + '">Risk: ' + esc(riskById[i].title) + ' (' + riskById[i].score + ')</button>';
+    }).join('<br>');
+  }
+  function newsItem(n, withRisks) {
+    var s = sourceById[n.sourceId];
+    return '<article><h3>' + esc(n.title) + '</h3><p class="muted">' + day(n.date) + ' · ' + SCOPES[n.scope] + (s && s.publisher ? ' · ' + esc(s.publisher) : '') + '</p>' +
+      (n.summary ? '<p>' + esc(n.summary) + '</p>' : '') +
+      '<div class="links"><a href="' + esc(n.url) + '">Open article</a></div>' + (withRisks ? riskLinks(n.riskIds) : '') + '</article>';
+  }
+  function sourceLinks(ids) {
+    return '<div class="links">' + ids.map(function (i) {
+      var s = sourceById[i];
+      return '<a href="' + esc(s.url) + '">' + esc(s.publisher || s.title) + (s.date ? ', ' + day(s.date) : '') + '</a>';
+    }).join('') + '</div>';
+  }
+  function list(items, none) { return items.length ? '<div class="list">' + items.join('') + '</div>' : '<p class="empty">' + none + '</p>'; }
+  function chips(key, options) {
+    return '<div class="chips">' + options.map(function (o) {
+      return '<button class="chip" data-set="' + key + '" data-value="' + esc(o[0]) + '" aria-pressed="' + (S[key] === o[0]) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function jump() {
+    var open = (D.pendingActivities || []).filter(function (p) { return p.status === 'pending'; }).length, n = (D.decisions || []).length;
+    return '<div class="jump"><button data-tab="pending"><b>' + open + ' pending</b>activities to close</button><button data-tab="decisions"><b>' + n + ' decisions</b>made by Claude</button></div>';
+  }
+  function legend(withButton) {
+    var facts = D.risks.reduce(function (n, r) { return n + r.evidence.filter(function (e) { return e.outdated; }).length; }, 0);
+    var figs = D.financials.filter(function (f) { return f.outdated; }).length;
+    if (!facts && !figs) return '';
+    return '<div class="notice older"><p><span class="oldtag">◷ Older data.</span> <span>Violet marks anything based on public information that is not fully up to date. Now: ' +
+      facts + ' risk fact' + (facts === 1 ? '' : 's') + ' and ' + figs + ' financial figure' + (figs === 1 ? '' : 's') + '.</span></p>' +
+      (withButton ? '<button class="linkbtn" data-older="1">See risks with older data</button>' : '') + '</div>';
+  }
+
+  function activity(p) {
+    var done = p.status === 'done';
+    return '<div class="task"><span class="tick' + (done ? ' done' : '') + '" aria-hidden="true">' + (done ? '✓' : '') + '</span><div><h3>' + esc(p.title) + '</h3>' +
+      '<p class="muted" style="margin-top:0">' + [done ? 'Done ' + day(p.doneOn) : 'Pending since ' + day(p.addedOn), p.category, p.owner && 'Owner: ' + p.owner].filter(Boolean).map(esc).join(' · ') + '</p>' +
+      '<p><b>Why:</b> ' + esc(p.rationale) + '</p>' + (p.nextStep && !/^none\.?$/i.test(p.nextStep) ? '<p><b>' + (done ? 'Follow-up' : 'Next step') + ':</b> ' + esc(p.nextStep) + '</p>' : '') +
+      ((p.links || []).length ? '<div class="links">' + p.links.map(function (l) { return '<a href="' + esc(l.url) + '">' + esc(l.label) + '</a>'; }).join('') + '</div>' : '') +
+      riskLinks(p.riskIds) + '</div></div>';
+  }
+
+  function decision(x) {
+    var more = (x.alternative ? '<p><b>Other option:</b> ' + esc(x.alternative) + '</p>' : '') + (x.whatWouldChangeIt ? '<p><b>What would change it:</b> ' + esc(x.whatWouldChangeIt) + '</p>' : '');
+    return '<div class="decision"><h3>' + esc(x.title) + '</h3><p class="muted" style="margin-top:0">' + [x.category, day(x.decidedOn), x.decidedBy].filter(Boolean).map(esc).join(' · ') + '</p>' +
+      '<p>' + esc(x.decision) + '</p><p><b>Why:</b> ' + esc(x.rationale) + '</p>' + (more ? '<details><summary>Other option and what would change it</summary>' + more + '</details>' : '') + riskLinks(x.riskIds) + '</div>';
+  }
+
+  // ---- views ----
+  var views = {
+    dashboard: function () {
+      var top = D.risks.slice(0, 5);
+      return '<h2>Risks by severity</h2><div class="bands">' + BANDS.map(function (b) {
+        var n = D.risks.filter(function (r) { return band(r.score) === b; }).length;
+        return '<button class="band t-' + b.id + '" data-band="' + b.id + '"><b>' + n + '</b>' + b.name + '</button>';
+      }).join('') + '</div>' +
+        jump() + '<div style="height:16px"></div>' + legend(true) + '<h2 style="margin-top:12px">Top risks</h2>' + list(top.map(riskRow), 'No risks recorded.') +
+        (D.risks.length > top.length ? '<button class="linkbtn" data-band="">See all ' + D.risks.length + ' risks</button>' : '') +
+        '<h2>What’s new</h2>' + list(D.whatsNew.slice(0, 10).map(function (w) {
+          return '<div><p class="muted">' + day(w.date) + '</p><p>' + esc(w.text) + '</p>' + riskLinks(w.riskIds) + '</div>';
+        }), 'No updates yet.');
+    },
+    risks: function () {
+      var cats = D.risks.map(function (r) { return r.category; }).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
+      return '<h2>Risks</h2><div class="filters"><input type="search" id="q" placeholder="Search risks" aria-label="Search risks" value="' + esc(S.q) + '">' +
+        '<select id="cat" aria-label="Category"><option value="">All categories</option>' + cats.map(function (c) {
+          return '<option' + (S.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+        }).join('') + '</select>' +
+        chips('band', [['', 'All']].concat(BANDS.map(function (b) { return [b.id, b.name]; }))) + chips('older', [['', 'Any data age'], ['1', '◷ With older data']]) + '</div><div id="results"></div>';
+    },
+    heat: function () {
+      var h = '<h2>Risk heat map</h2><p class="muted">Tap a box to see its risks.</p><div class="heat" style="margin-top:12px">';
+      for (var i = 5; i >= 1; i--) {
+        h += '<span class="axis">' + i + '</span>';
+        for (var l = 1; l <= 5; l++) {
+          var rs = inCell(i + 'x' + l), b = band(i * l);
+          h += rs.length
+            ? '<button class="cell t-' + b.id + '" data-set="cell" data-value="' + i + 'x' + l + '" aria-pressed="' + (S.cell === i + 'x' + l) + '" aria-label="Impact ' + i + ', likelihood ' + l + ': ' + rs.length + ' risks"><b style="font-size:20px">' + rs.length + '</b></button>'
+            : '<span class="cell t-' + b.id + '"></span>';
+        }
+      }
+      h += '<span></span>' + [1, 2, 3, 4, 5].map(function (n) { return '<span class="axis">' + n + '</span>'; }).join('') + '</div>' +
+        '<p class="muted" style="margin:8px 0 14px">Up the side: impact. Along the bottom: likelihood. Both run from 1 (low) to 5 (high).<br>' +
+        BANDS.map(function (b) { return b.name + ' ' + b.range; }).join(' · ') + '</p>' +
+        (S.cell ? '<h2>Impact ' + S.cell[0] + ', likelihood ' + S.cell[2] + '</h2>' + list(inCell(S.cell).map(riskRow), 'No risks in this box.') : '');
+      var groups = [];
+      D.financials.forEach(function (f) { var g = f.group || 'Key financials'; if (groups.indexOf(g) < 0) groups.push(g); });
+      return h + '<div style="height:20px"></div>' + legend(false) + (groups.length ? groups.map(function (g) {
+        return '<h2>' + esc(g) + '</h2>' + list(D.financials.filter(function (f) { return (f.group || 'Key financials') === g; }).map(financial), '');
+      }).join('') : '<h2>Key financials</h2><p class="empty">No figures available.</p>');
+    },
+    news: function () {
+      var used = Object.keys(SCOPES).filter(function (s) { return D.news.some(function (n) { return n.scope === s; }); });
+      return '<h2>Latest news</h2><div class="filters">' + chips('scope', [['', 'All']].concat(used.map(function (s) { return [s, SCOPES[s]]; }))) + '</div>' +
+        list(D.news.filter(function (n) { return !S.scope || n.scope === S.scope; }).map(function (n) { return newsItem(n, true); }), 'No news in this group.');
+    },
+    pending: function () {
+      var all = D.pendingActivities || [], done = all.filter(function (p) { return p.status === 'done'; }).length;
+      if (!all.length) return '<h2>Pending activities</h2><p class="empty">Nothing is being tracked yet.</p>';
+      // Pending first, then the most recently finished.
+      var shown = all.filter(function (p) { return !S.task || p.status === S.task; }).sort(function (a, b) {
+        return a.status !== b.status ? (a.status === 'pending' ? -1 : 1) : a.status === 'done' ? newest({ date: a.doneOn }, { date: b.doneOn }) : 0;
+      });
+      return '<h2>Pending activities</h2><p>' + done + ' of ' + all.length + ' done, ' + (all.length - done) + ' pending. Items are ticked off here once the shared data records them as finished.</p>' +
+        '<progress max="' + all.length + '" value="' + done + '" aria-label="Activities done"></progress>' +
+        '<div class="filters">' + chips('task', [['', 'All'], ['pending', 'Pending'], ['done', 'Done']]) + '</div>' + list(shown.map(activity), 'Nothing here.');
+    },
+    decisions: function () {
+      var all = D.decisions || [];
+      var topics = all.map(function (x) { return x.category; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+      if (topics.indexOf(S.topic) < 0) S.topic = '';
+      return '<h2>Decisions Claude made</h2><p>These are choices Claude made on its own judgement while building and updating this app. Ask for a change to any of them in the project.</p>' +
+        '<div class="filters" style="margin-top:14px">' + (all.length ? chips('topic', [['', 'All ' + all.length]].concat(topics.map(function (t) { return [t, t]; }))) : '') + '</div>' +
+        list(all.filter(function (x) { return !S.topic || x.category === S.topic; }).map(decision), 'No decisions recorded yet.');
+    },
+    sources: function () {
+      return '<h2>Data and sources</h2>' + legend(true) + (D.notes ? '<p class="notice">' + esc(D.notes) + '</p>' : '') +
+        '<p>Each risk is scored impact × likelihood, out of 25. Scores are analyst judgements based on the public sources below, not audited ratings.</p>' +
+        '<p class="muted" id="about" style="margin:10px 0 18px"></p>' +
+        '<div class="filters"><input type="search" id="sq" placeholder="Search ' + D.sources.length + ' sources" aria-label="Search sources" value="' + esc(S.sq) + '"></div><div id="results"></div>' +
+        (lockedFile ? '<button class="linkbtn" data-forget="1" style="margin-top:16px">Lock this device</button>' : '');
+    }
+  };
+  function inCell(c) { return D.risks.filter(function (r) { return r.impact + 'x' + r.likelihood === c; }); }
+  function financial(f) {
+    var vals = f.values.slice(-5), nums = vals.map(function (v) { return v.value || 0; });
+    var max = Math.max.apply(null, nums.concat(0)), min = Math.min.apply(null, nums.concat(0)), span = (max - min) || 1;
+    var known = f.values.filter(function (v) { return v.value !== null; });
+    var last = known[known.length - 1] || vals[vals.length - 1], zero = max / span * 100;
+    var bars = vals.length < 2 ? '' : '<div class="bars">' + vals.map(function (v) {
+      var h = Math.abs(v.value || 0) / span * 100;
+      var bar = v.value === null ? '' : v.value >= 0
+        ? '<i class="pos" style="bottom:' + (100 - zero) + '%;height:' + h + '%"></i>' : '<i class="neg" style="top:' + zero + '%;height:' + h + '%"></i>';
+      return '<div><div class="plot"><u style="top:' + zero + '%"></u>' + bar + '</div>' + num(v.value) + '<br><span class="muted">' + esc(v.period) + '</span></div>';
+    }).join('') + '</div>';
+    return '<div class="fin' + oldClass(f) + '"><div class="finhead"><h3>' + esc(f.metric) + '</h3><b>' + num(last.value) + '</b></div>' +
+      '<p class="muted">' + [f.unit, last.period, f.basis].filter(Boolean).map(esc).join(' · ') + '</p>' + older(f) + bars + sourceLinks(f.sourceIds) + '</div>';
+  }
+
+  function results() {
+    var box = $('results');
+    if (!box) return;
+    var words = function (q) { return q.toLowerCase().split(/\s+/).filter(Boolean); };
+    var hit = function (text, q) { text = text.toLowerCase(); return words(q).every(function (w) { return text.indexOf(w) >= 0; }); };
+    if (S.tab === 'risks') {
+      var rs = D.risks.filter(function (r) {
+        return (!S.older || hasOlder(r)) && (!S.band || band(r.score).id === S.band) && (!S.cat || r.category === S.cat) &&
+          hit([r.id, r.title, r.category, r.summary].concat(r.actions, r.indicators, r.evidence.map(function (e) { return e.text; })).join(' '), S.q);
+      });
+      box.innerHTML = '<p class="muted" style="margin-bottom:8px">' + rs.length + ' of ' + D.risks.length + ' risks, highest score first</p>' + list(rs.map(riskRow), 'No risks match. Try fewer words or another filter.');
+    } else {
+      box.innerHTML = list(D.sources.filter(function (s) { return hit([s.title, s.publisher].join(' '), S.sq); }).map(function (s) {
+        return '<div><h3>' + esc(s.title) + '</h3><p class="muted">' + [s.publisher, s.date && 'dated ' + day(s.date), s.accessedOn && 'checked ' + day(s.accessedOn)].filter(Boolean).map(esc).join(' · ') + '</p><div class="links"><a href="' + esc(s.url) + '">Open source</a></div></div>';
+      }), 'No sources match.');
+    }
+  }
+
+  function detail(id) {
+    var r = riskById[id], b = band(r.score);
+    var news = D.news.filter(function (n) { return n.riskIds.indexOf(id) >= 0; });
+    var bullets = function (a) { return '<ul class="plain">' + a.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; };
+    $('detail').innerHTML = '<div class="detailhead"><h2>' + esc(r.title) + '</h2><span class="score ' + b.id + '">' + r.score + '</span></div>' +
+      '<p class="muted">' + b.name + ' · ' + esc(r.category) + ' · ' + TREND[r.trend] + (r.owner ? ' · Suggested owner: ' + esc(r.owner) : '') + '</p>' +
+      '<div class="facts"><div>Impact<b>' + r.impact + ' of 5</b></div><div>Likelihood<b>' + r.likelihood + ' of 5</b></div><div>Score<b>' + r.score + ' of 25</b></div></div>' +
+      (r.outdated ? '<div class="notice older">' + older(r) + '</div>' : '') +
+      '<p>' + esc(r.summary) + '</p>' +
+      '<h2>Recommended actions</h2>' + bullets(r.actions) +
+      '<h2>Evidence</h2>' + list(r.evidence.map(function (e) {
+        return '<div class="' + oldClass(e) + '"><p>' + esc(e.text) + '</p><p class="muted">As of ' + day(e.asOf) + ' · ' + (e.type === 'inference' ? 'Inference: our reasoning, not a reported fact' : 'Reported') + '</p>' + older(e) + sourceLinks(e.sourceIds) + '</div>';
+      }), '') +
+      '<h2>Indicators to watch</h2>' + bullets(r.indicators) +
+      (news.length ? '<h2>Related news</h2>' + list(news.map(function (n) { return newsItem(n, false); }), '') : '');
+  }
+
+  // ---- drawing and navigation ----
+  function save() { if (shell) shell.saveState(JSON.stringify(S)); }
+  function draw() {
+    $('nav').innerHTML = TABS.map(function (t) {
+      return '<button data-tab="' + t[0] + '"' + (t[0] === S.tab ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + t[2] + '"/></svg>' + t[1] + '</button>';
+    }).join('');
+    var on = document.querySelector('nav [aria-current]');
+    if (on) $('nav').scrollLeft = on.offsetLeft - ($('nav').clientWidth - on.offsetWidth) / 2;
+    var hours = (Date.now() - Date.parse(D.updatedOn)) / 36e5;
+    var stale = hours > 48 ? '<p class="notice">This data is ' + Math.floor(hours / 24) + ' days old. The daily update may have been missed.</p>' : '';
+    $('view').innerHTML = views[S.tab]();
+    if (stale) $('view').insertAdjacentHTML('afterbegin', stale);
+    results();
+    about();
+    $('sheet').hidden = !S.risk;
+    if (S.risk) detail(S.risk);
+    save();
+  }
+  function go(tab, changes) {
+    Object.assign(S, { tab: tab, risk: null, scroll: 0 }, changes);
+    draw();
+    $('main').scrollTop = 0;
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest('a[href]');
+    if (a) { if (shell) { ev.preventDefault(); shell.open(a.href); } else { a.target = '_blank'; a.rel = 'noopener'; } return; }
+    var t = ev.target.closest('button');
+    if (!t) return;
+    var d = t.dataset;
+    if (d.forget) { KEEP.set(''); $('main').scrollTop = 0; askPassphrase(lockedFile, ''); }
+    else if (d.tab) go(d.tab);
+    else if (d.risk) { S.risk = d.risk; draw(); $('sheetbody').scrollTop = 0; $('close').focus(); }
+    else if (d.older) go('risks', { band: '', q: '', cat: '', older: '1' });
+    else if (d.band !== undefined) go('risks', { band: d.band, q: '', cat: '', older: '' });
+    else if (d.set) {
+      var y = $('main').scrollTop;
+      S[d.set] = d.set === 'cell' && S.cell === d.value ? '' : d.value;
+      draw(); $('main').scrollTop = y;
+    }
+  });
+  document.addEventListener('input', function (ev) {
+    if (['q', 'cat', 'sq'].indexOf(ev.target.id) < 0) return;
+    S[ev.target.id] = ev.target.value; results(); save();
+  });
+  var timer;
+  $('main').addEventListener('scroll', function () {
+    clearTimeout(timer); timer = setTimeout(function () { S.scroll = $('main').scrollTop; save(); }, 150);
+  });
+  function back() {
+    if (document.body.classList.contains('locked')) return false;
+    if (S.risk) { S.risk = null; draw(); return true; }
+    if (S.tab !== 'dashboard') { go('dashboard'); return true; }
+    return false;
+  }
+  $('close').addEventListener('click', back);
+  window.onShellBack = back;
+
+  // ---- status ----
+  var shellInfo = {};
+  function about() {
+    var el = $('about');
+    if (el) el.textContent = shellInfo.lastLiveAt ? 'Last checked for updates: ' + stamp(shellInfo.lastLiveAt) + '. App version ' + shellInfo.app + '.' : '';
+  }
+  window.onShellStatus = function (s) {
+    shellInfo = s;
+    var text = { live: 'Live', offline: 'Offline', problem: 'Saved copy', checking: 'Checking…' };
+    $('status').className = s.status;
+    $('status').textContent = text[s.status] || s.status;
+    $('refresh').disabled = s.status === 'checking';
+    var old = $('problem');
+    if (old) old.remove();
+    if (s.status === 'problem') {
+      $('main').insertAdjacentHTML('afterbegin', '<div id="problem" class="wrap" style="padding-bottom:0"><p class="notice" style="margin:0">Showing the last good copy. ' + esc(s.detail) + '. Refresh to try again.</p></div>');
+    }
+    about();
+  };
+  $('refresh').addEventListener('click', function () { if (shell) shell.refresh(); else location.reload(); });
+
+  // ---- lock ----
+  // data.json holds only encrypted content. The passphrase is typed once; this device then keeps
+  // the key made from it (never the passphrase) and opens each new edition by itself.
+  var bytes = function (b64) { return Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); }); };
+  var text64 = function (buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); };
+  var utf8 = function (t) { return new TextEncoder().encode(t); };
+  var KEEP = {
+    get: function () { try { return (shell && shell.recall ? shell.recall('key') : localStorage.getItem('acml-key')) || ''; } catch (e) { return ''; } },
+    set: function (v) { try { if (shell && shell.remember) shell.remember('key', v); else localStorage.setItem('acml-key', v); } catch (e) { /* asks again next time */ } }
+  };
+  function cipher() {
+    if (!window.crypto || !window.crypto.subtle) throw new Error('This device cannot open locked data');
+    return window.crypto.subtle;
+  }
+  async function keyFrom(passphrase, box) {
+    var words = passphrase.normalize('NFKC').toLowerCase().replace(/[\s-]+/g, ' ').trim();
+    var base = await cipher().importKey('raw', utf8(words), 'PBKDF2', false, ['deriveBits']);
+    var raw = await cipher().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(box.salt), iterations: box.iterations }, base, 256);
+    var id = Array.from(new Uint8Array(await cipher().digest('SHA-256', raw)).slice(0, 8), function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+    return { id: id, key: text64(raw) };
+  }
+  async function unlock(file, key) {
+    var k = await cipher().importKey('raw', bytes(key), 'AES-GCM', false, ['decrypt']);
+    var plain = await cipher().decrypt({ name: 'AES-GCM', iv: bytes(file.locked.iv), additionalData: utf8('acml-1|' + file.updatedOn) }, k, bytes(file.locked.data))
+      .catch(function () { throw new Error('data check: locked data is damaged'); });
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  function askPassphrase(file, message) {
+    document.body.classList.add('locked');
+    $('sheet').hidden = true;
+    $('view').innerHTML = '<form id="lock"><h2 style="margin:0">Enter the passphrase</h2><p>The data in this app is locked. You need to enter the passphrase once on this device.</p>' +
+      '<label for="pass">Passphrase</label><input type="password" id="pass" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      '<label class="check"><input type="checkbox" id="showpass">Show what I type</label>' +
+      '<button class="primary" id="unlock">Unlock</button><p id="lockmsg" role="alert">' + esc(message) + '</p></form>';
+    $('showpass').addEventListener('change', function () { $('pass').type = $('showpass').checked ? 'text' : 'password'; });
+    $('lock').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      if (!$('pass').value.trim() || $('unlock').disabled) return;
+      $('unlock').disabled = true; $('unlock').textContent = 'Unlocking…'; $('lockmsg').textContent = '';
+      var problem = 'That passphrase is not right. Check the spelling and try again.';
+      try {
+        var made = await keyFrom($('pass').value, file.locked);
+        if (made.id === file.locked.keyId) {
+          var data = await unlock(file, made.key);
+          KEEP.set(made.id + ':' + made.key);
+          show(data);
+          return;
+        }
+      } catch (e) { problem = String(e.message || e); }
+      $('unlock').disabled = false; $('unlock').textContent = 'Unlock'; $('lockmsg').textContent = problem;
+    });
+  }
+
+  // ---- start ----
+  function show(d) {
+    D = validate(d);
+    D.risks.sort(function (a, b) { return b.score - a.score || b.impact - a.impact; });
+    D.news.sort(newest);
+    D.whatsNew.sort(newest);
+    try { if (shell) Object.assign(S, JSON.parse(shell.state())); } catch (e) { /* start fresh */ }
+    if (!views[S.tab]) S.tab = 'dashboard';
+    if (S.risk && !riskById[S.risk]) S.risk = null;
+    // Draw every screen once so a problem in any of them is caught before this copy is accepted.
+    Object.keys(views).forEach(function (v) { views[v](); });
+    D.risks.forEach(function (r) { detail(r.id); });
+    document.body.classList.remove('locked');
+    var y = S.scroll;
+    draw();
+    $('main').scrollTop = y;
+  }
+  async function start(text) {
+    var file = JSON.parse(text);
+    $('updatedOn').textContent = 'Updated on ' + stamp(Date.parse(file.updatedOn));
+    if (!file.locked) show(file);
+    else {
+      if (file.locked.v !== 1) throw new Error('data check: unknown lock');
+      cipher();
+      lockedFile = file;
+      var kept = KEEP.get().split(':');
+      if (kept[0] === file.locked.keyId) show(await unlock(file, kept[1]));
+      else askPassphrase(file, kept[0] ? 'The passphrase has changed. Enter the new one.' : '');
+    }
+    window.onShellStatus(shell ? JSON.parse(shell.status()) : { status: 'live' });
+  }
+  function fail(e) {
+    if (shell) { shell.rendered(false, String(e && e.message || e)); return; }
+    document.body.innerHTML = '<p id="fatal">The data could not be shown. ' + esc(e && e.message) + '</p>';
+  }
+  try {
+    if (shell) start(shell.data()).then(function () { shell.rendered(true, ''); }).catch(fail);
+    else fetch('data.json').then(function (r) { if (!r.ok) throw new Error('data.json: ' + r.status); return r.text(); }).then(start).catch(fail);
+  } catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>

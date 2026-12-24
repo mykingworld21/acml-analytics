@@ -1,0 +1,6 @@
+*.jks
+*.keystore
+keystore.properties
+*.apk
+passphrase.txt
+key.json
