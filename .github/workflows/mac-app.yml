@@ -1,0 +1,49 @@
+name: Mac app
+# Builds the Mac app and tests it, and the web app in Safari, on a real Mac.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['mac/**', 'index.html', 'shell.js', 'layout.html', 'tools/test-*', '.github/workflows/mac-app.yml']
+permissions:
+  contents: read
+concurrency: { group: "mac-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the test version
+        run: |
+          mkdir -p results
+          node tools/test-data.js /tmp/site
+          mac/build.sh /tmp/test --selftest /tmp/site
+          lipo -info /tmp/test/ACML-Analytics.app/Contents/MacOS/ACML-Analytics
+      - name: Test the Mac app offline and unlocked, then live
+        run: |
+          app=/tmp/test/ACML-Analytics.app/Contents/MacOS/ACML-Analytics
+          host() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
+          echo '127.0.0.1 raw.githubusercontent.com' | sudo tee -a /etc/hosts; host
+          ACML_TEST_PASS='only for testing' ACML_TEST_OUT=$PWD/results/mac-offline "$app"
+          cat results/mac-offline.json; echo
+          sudo sed -i '' '/raw.githubusercontent.com/d' /etc/hosts; host
+          ACML_TEST_OUT=$PWD/results/mac-live "$app"
+          cat results/mac-live.json; echo
+          grep -q '"status":"Offline","locked":false' results/mac-offline.json
+          grep -q '"status":"Live"' results/mac-live.json
+          grep -q '"saved":true' results/mac-live.json
+      - name: Test the web app in Safari
+        run: |
+          echo '127.0.0.1 raw.githubusercontent.com' | sudo tee -a /etc/hosts; sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+          sudo safaridriver --enable
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install selenium
+          python3 -m http.server 8123 --directory /tmp/site >/dev/null 2>&1 &
+          /tmp/v/bin/python tools/test-safari.py http://localhost:8123/ results Offline
+      - name: Build the version to hand over
+        run: |
+          mac/build.sh /tmp/dist
+          ditto -c -k --keepParent /tmp/dist/ACML-Analytics.app results/ACML-Analytics-Mac.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "mac-results-${{ matrix.os }}", path: results }
